@@ -39,7 +39,10 @@ import { RootCollectionList, SubCollectionList } from './CollectionList';
 import { DeleteDocumentDialog } from './dialogs/DeleteDocumentDialog';
 import { promptDeleteDocumentFields } from './dialogs/deleteDocumentFields';
 import DocumentPreview from './DocumentPreview';
-import { useRecursiveDelete } from './FirestoreEmulatedApiProvider';
+import {
+  useRecursiveDelete,
+  useRevalidateCollection,
+} from './FirestoreEmulatedApiProvider';
 import PanelHeader from './PanelHeader';
 
 const Doc: React.FC<
@@ -99,6 +102,7 @@ export const Document: React.FC<
   }>
 > = ({ reference }) => {
   const recursiveDelete = useRecursiveDelete();
+  const revalidateCollection = useRevalidateCollection();
   const [isDeleteDocumentDialogOpen, setDeleteDocumentDialogOpen] =
     useState(false);
 
@@ -118,9 +122,14 @@ export const Document: React.FC<
         <DeleteDocumentDialog
           documentRef={reference}
           open={isDeleteDocumentDialogOpen}
-          onConfirm={({ recursive }) =>
-            recursive ? recursiveDelete(reference) : deleteDoc(reference)
-          }
+          onConfirm={async ({ recursive }) => {
+            if (recursive) {
+              await recursiveDelete(reference);
+            } else {
+              await deleteDoc(reference);
+              await revalidateCollection(reference.parent);
+            }
+          }}
           onClose={() => setDeleteDocumentDialogOpen(false)}
         />
       )}

@@ -53,6 +53,7 @@ import DocumentListItem from './DocumentListItem';
 import {
   useMissingDocuments,
   useRecursiveDelete,
+  useRevalidateCollection,
 } from './FirestoreEmulatedApiProvider';
 import {
   CollectionFilter as CollectionFilterType,
@@ -93,6 +94,7 @@ export function withCollectionState(
     const { url } = useRouteMatch()!;
 
     const missingDocs = useMissingDocuments(collection);
+    const revalidateCollection = useRevalidateCollection();
 
     const docs = collectionSnapshot.data.docs.length
       ? collectionSnapshot.data.docs
@@ -102,6 +104,7 @@ export function withCollectionState(
     const addDocument = async (value: AddDocumentDialogValue | null) => {
       if (value && value.id) {
         await setDoc(doc(collection, value.id), value.data);
+        await revalidateCollection(collection);
         setNewDocumentId(value.id);
       }
     };

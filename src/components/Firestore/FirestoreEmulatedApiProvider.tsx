@@ -30,7 +30,7 @@ import {
   useFirebaseApp,
   useFirestore,
 } from 'reactfire';
-import { mutate } from 'swr';
+import { useSWRConfig } from 'swr';
 
 import { useEmulatedFirebaseApp } from '../../firebase';
 import { useConfig, useEmulatorConfig } from '../common/EmulatorConfigProvider';
@@ -106,10 +106,30 @@ export function useDatabaseIdForUrl(): string {
   return useLocation().pathname.split('/')[2];
 }
 
+function getRootCollectionsUrl(baseUrl: string): string {
+  return `${baseUrl}/documents:listCollectionIds`;
+}
+
+function getSubCollectionsUrl(
+  baseUrl: string,
+  docRef: DocumentReference
+): string {
+  return `${baseUrl}/documents/${encodePath(docRef.path)}:listCollectionIds`;
+}
+
+function getMissingDocumentsUrl(
+  baseUrl: string,
+  collectionRef: CollectionReference
+): string {
+  return `${baseUrl}/documents/${encodePath(
+    collectionRef.path
+  )}?mask.fieldPaths=_none_&pageSize=300&showMissing=true`;
+}
+
 export function useRootCollections() {
   const { baseUrl } = useFirestoreRestApi();
   const firestore = useFirestore();
-  const url = `${baseUrl}/documents:listCollectionIds`;
+  const url = getRootCollectionsUrl(baseUrl);
 
   const { data } = useRequest<{ collectionIds: string[] }>(
     url,
@@ -127,8 +147,7 @@ export function useRootCollections() {
 
 export function useSubCollections(docRef: DocumentReference) {
   const { baseUrl } = useFirestoreRestApi();
-  const encodedPath = encodePath(docRef.path);
-  const url = `${baseUrl}/documents/${encodedPath}:listCollectionIds`;
+  const url = getSubCollectionsUrl(baseUrl, docRef);
 
   const { data } = useRequest<{ collectionIds: string[] }>(
     url,
@@ -150,8 +169,7 @@ export function useMissingDocuments(
   collection: CollectionReference
 ): MissingDocument[] {
   const { baseUrl } = useFirestoreRestApi();
-  const encodedPath = encodePath(collection.path);
-  const url = `${baseUrl}/documents/${encodedPath}?mask.fieldPaths=_none_&pageSize=300&showMissing=true`;
+  const url = getMissingDocumentsUrl(baseUrl, collection);
 
   const { data } = useRequest<{
     documents: { name: string; createTime?: string }[];
@@ -181,8 +199,65 @@ export function useMissingDocuments(
   );
 }
 
+/**
+ * Returns a callback that immediately revalidates the collection list
+ * (root collections when `docRef` is omitted, or subcollections of `docRef`)
+ * along with any ancestor collection and missing-document caches that may be
+ * affected.
+ */
+export function useRevalidateCollections() {
+  const { baseUrl } = useFirestoreRestApi();
+  const { mutate } = useSWRConfig();
+
+  return useCallback(
+    async (docRef?: DocumentReference) => {
+      const urls = new Set<string>([
+        docRef
+          ? getSubCollectionsUrl(baseUrl, docRef)
+          : getRootCollectionsUrl(baseUrl),
+      ]);
+
+      let ancestorDoc = docRef;
+      while (ancestorDoc) {
+        const parentCollection = ancestorDoc.parent;
+        urls.add(getMissingDocumentsUrl(baseUrl, parentCollection));
+        urls.add(
+          parentCollection.parent
+            ? getSubCollectionsUrl(baseUrl, parentCollection.parent)
+            : getRootCollectionsUrl(baseUrl)
+        );
+        ancestorDoc = parentCollection.parent ?? undefined;
+      }
+
+      await Promise.all(Array.from(urls, (url) => mutate(url)));
+    },
+    [baseUrl, mutate]
+  );
+}
+
+/**
+ * Returns a callback that immediately revalidates a collection's missing
+ * documents and its parent collection list (plus ancestors).
+ */
+export function useRevalidateCollection() {
+  const { baseUrl } = useFirestoreRestApi();
+  const { mutate } = useSWRConfig();
+  const revalidateCollections = useRevalidateCollections();
+
+  return useCallback(
+    async (collectionRef: CollectionReference) => {
+      await Promise.all([
+        mutate(getMissingDocumentsUrl(baseUrl, collectionRef)),
+        revalidateCollections(collectionRef.parent ?? undefined),
+      ]);
+    },
+    [baseUrl, mutate, revalidateCollections]
+  );
+}
+
 export function useEjector() {
-  const { baseEmulatorUrl } = useFirestoreRestApi();
+  const { baseUrl, baseEmulatorUrl } = useFirestoreRestApi();
+  const { cache, mutate } = useSWRConfig();
   const url = `${baseEmulatorUrl}/documents`;
 
   const fetcher = useFetcher({
@@ -190,22 +265,65 @@ export function useEjector() {
   });
 
   return async () => {
-    mutate('*');
-    return await fetcher(url);
+    const res = await fetcher(url);
+    if (cache instanceof Map) {
+      const prefix = `${baseUrl}/documents`;
+      const keys = Array.from(cache.keys()).filter(
+        (key): key is string =>
+          typeof key === 'string' && key.startsWith(prefix)
+      );
+      await Promise.all(
+        keys.map((key) => mutate(key, undefined, { revalidate: true }))
+      );
+    }
+    return res;
   };
 }
 
 export function useRecursiveDelete() {
-  const { baseEmulatorUrl } = useFirestoreRestApi();
+  const { baseUrl, baseEmulatorUrl } = useFirestoreRestApi();
+  const { cache, mutate } = useSWRConfig();
+  const revalidateCollections = useRevalidateCollections();
   const fetcher = useFetcher({
     method: 'DELETE',
   });
 
   return async (ref: CollectionReference | DocumentReference) => {
-    mutate('*');
     const encodedPath = encodePath(ref.path);
     const url = `${baseEmulatorUrl}/documents/${encodedPath}`;
-    return await fetcher(url);
+    const res = await fetcher(url);
+
+    const urls = new Set<string>();
+    const pathPrefix = `${baseUrl}/documents/${encodedPath}`;
+    if (cache instanceof Map) {
+      for (const key of cache.keys()) {
+        if (
+          typeof key === 'string' &&
+          (key === `${pathPrefix}:listCollectionIds` ||
+            key.startsWith(`${pathPrefix}?`) ||
+            key.startsWith(`${pathPrefix}/`))
+        ) {
+          urls.add(key);
+        }
+      }
+    }
+
+    if (ref.type === 'document') {
+      urls.add(getSubCollectionsUrl(baseUrl, ref));
+      urls.add(getMissingDocumentsUrl(baseUrl, ref.parent));
+    }
+
+    const parentDocRef =
+      ref.type === 'collection'
+        ? ref.parent ?? undefined
+        : ref.parent.parent ?? undefined;
+
+    await Promise.all([
+      revalidateCollections(parentDocRef),
+      ...Array.from(urls, (key) => mutate(key)),
+    ]);
+
+    return res;
   };
 }
 

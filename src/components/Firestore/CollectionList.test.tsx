@@ -277,3 +277,121 @@ it('triggers a redirect to a new collection in a document when there are special
 
   expect(getByText(/_redirected_to_sub_document_/)).not.toBeNull();
 });
+
+it('immediately shows a newly created root collection without waiting for polling', async () => {
+  const { getByLabelText, getByText } = await renderWithFirestore(
+    async (firestore) => {
+      await setDoc(doc(firestore, 'coll-1/thing'), { a: 1 });
+      return (
+        <Route path="/firestore/default/data">
+          <RootCollectionList />
+        </Route>
+      );
+    },
+    {
+      path: '/firestore/default/data/coll-1',
+    }
+  );
+
+  await waitFor(() => getByText('coll-1'));
+
+  act(() => getByText(/Start collection/).click());
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Collection ID/), {
+      target: { value: 'new-root-coll' },
+    });
+  });
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Field/), {
+      target: { value: 'foo' },
+    });
+  });
+
+  await act(async () => {
+    getByText(/Save/).click();
+  });
+
+  await waitFor(() => expect(getByText('new-root-coll')).not.toBeNull(), {
+    timeout: 2000,
+  });
+});
+
+it('immediately shows the first root collection created on an empty database', async () => {
+  const { getByLabelText, getByText } = await renderWithFirestore(
+    async () => (
+      <Route path="/firestore/default/data">
+        <RootCollectionList />
+      </Route>
+    ),
+    {
+      path: '/firestore/default/data',
+    }
+  );
+
+  await waitFor(() => getByText(/Start collection/));
+
+  act(() => getByText(/Start collection/).click());
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Collection ID/), {
+      target: { value: 'first-coll' },
+    });
+  });
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Field/), {
+      target: { value: 'foo' },
+    });
+  });
+
+  await act(async () => {
+    getByText(/Save/).click();
+  });
+
+  await waitFor(() => expect(getByText('first-coll')).not.toBeNull(), {
+    timeout: 2000,
+  });
+});
+
+it('immediately shows a newly created sub-collection without waiting for polling', async () => {
+  const { getByLabelText, getByText } = await renderWithFirestore(
+    async (firestore) => {
+      const docRef = doc(firestore, 'top/thing');
+      await setDoc(doc(collection(docRef, 'coll-1'), 'other'), { a: 1 });
+      return (
+        <Route path="/firestore/default/data/top/thing">
+          <SubCollectionList reference={docRef} />
+        </Route>
+      );
+    },
+    {
+      path: '/firestore/default/data/top/thing',
+    }
+  );
+
+  await waitFor(() => getByText('coll-1'));
+
+  act(() => getByText(/Start collection/).click());
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Collection ID/), {
+      target: { value: 'new-sub-coll' },
+    });
+  });
+
+  await act(async () => {
+    fireEvent.change(getByLabelText(/Field/), {
+      target: { value: 'foo' },
+    });
+  });
+
+  await act(async () => {
+    getByText(/Save/).click();
+  });
+
+  await waitFor(() => expect(getByText('new-sub-coll')).not.toBeNull(), {
+    timeout: 2000,
+  });
+});

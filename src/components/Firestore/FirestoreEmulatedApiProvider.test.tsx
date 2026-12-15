@@ -204,3 +204,110 @@ it('should recursively delete under path', async () => {
   expect(getByTestId(/data/).textContent).not.toContain('"a":1');
   expect(getByTestId(/nestedData/).textContent).not.toContain('"b":2');
 });
+
+it('should immediately update root-collections after clearing the database', async () => {
+  const TestResults = () => {
+    const collections = useRootCollections();
+    const eject = useEjector();
+    return (
+      <>
+        <div data-testid="collections">
+          {collections.map((c) => c.id).join()}
+        </div>
+        <button onClick={() => eject()}>Clear</button>
+      </>
+    );
+  };
+
+  const { getByText, getByTestId } = await renderWithFirestore(
+    async (firestore) => {
+      await setDoc(doc(firestore, 'things/a'), { a: 1 });
+      return <TestResults />;
+    }
+  );
+
+  await waitFor(() =>
+    expect(getByTestId('collections').textContent).toBe('things')
+  );
+
+  act(() => {
+    getByText(/Clear/).click();
+  });
+
+  await waitFor(() => expect(getByTestId('collections').textContent).toBe(''), {
+    timeout: 2000,
+  });
+});
+
+it('should immediately update root-collections after recursively deleting a collection', async () => {
+  const TestResults = ({ collRef }: { collRef: CollectionReference }) => {
+    const collections = useRootCollections();
+    const recursiveDelete = useRecursiveDelete();
+    return (
+      <>
+        <div data-testid="collections">
+          {collections.map((c) => c.id).join()}
+        </div>
+        <button onClick={() => recursiveDelete(collRef)}>Delete</button>
+      </>
+    );
+  };
+
+  const { getByText, getByTestId } = await renderWithFirestore(
+    async (firestore) => {
+      await setDoc(doc(firestore, 'things/a'), { a: 1 });
+      await setDoc(doc(firestore, 'others/a'), { a: 1 });
+      return <TestResults collRef={collection(firestore, 'things')} />;
+    }
+  );
+
+  await waitFor(() =>
+    expect(getByTestId('collections').textContent).toBe('others,things')
+  );
+
+  act(() => {
+    getByText(/Delete/).click();
+  });
+
+  await waitFor(
+    () => expect(getByTestId('collections').textContent).toBe('others'),
+    { timeout: 2000 }
+  );
+});
+
+it('should immediately update sub-collections after recursively deleting a document', async () => {
+  const TestResults = ({ docRef }: { docRef: DocumentReference }) => {
+    const subCollections = useSubCollections(docRef);
+    const recursiveDelete = useRecursiveDelete();
+    return (
+      <>
+        <div data-testid="subcollections">
+          {subCollections.map((c) => c.id).join()}
+        </div>
+        <button onClick={() => recursiveDelete(docRef)}>Delete</button>
+      </>
+    );
+  };
+
+  const { getByText, getByTestId } = await renderWithFirestore(
+    async (firestore) => {
+      const docRef = doc(firestore, 'top/doc');
+      await setDoc(docRef, { a: 1 });
+      await setDoc(doc(collection(docRef, 'nested'), 'nestedDoc'), { b: 2 });
+      return <TestResults docRef={docRef} />;
+    }
+  );
+
+  await waitFor(() =>
+    expect(getByTestId('subcollections').textContent).toBe('nested')
+  );
+
+  act(() => {
+    getByText(/Delete/).click();
+  });
+
+  await waitFor(
+    () => expect(getByTestId('subcollections').textContent).toBe(''),
+    { timeout: 2000 }
+  );
+});

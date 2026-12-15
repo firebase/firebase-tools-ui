@@ -21,6 +21,7 @@ import { DocumentReference } from 'firebase/firestore';
 import React, { useState } from 'react';
 import { useFirestoreDoc } from 'reactfire';
 
+import { useRevalidateCollection } from '../FirestoreEmulatedApiProvider';
 import { FirestoreMap } from '../models';
 import { compareFirestoreKeys } from '../utils';
 import { addFieldToMissingDocument, updateField } from './api';
@@ -38,6 +39,7 @@ const DocumentPreview: React.FC<React.PropsWithChildren<Props>> = ({
   maxSummaryLen = 20,
 }) => {
   const snapshot = useFirestoreDoc(reference, { suspense: true }).data;
+  const revalidateCollection = useRevalidateCollection();
   const [isAddingField, setIsAddingField] = useState(false);
   const docExists = snapshot.exists();
   const data = docExists ? (snapshot.data() as FirestoreMap) : {};
@@ -69,6 +71,7 @@ const DocumentPreview: React.FC<React.PropsWithChildren<Props>> = ({
               onSave={async (key, value) => {
                 if (!docExists) {
                   await addFieldToMissingDocument(reference, key, value);
+                  await revalidateCollection(reference.parent);
                 } else {
                   updateField(reference, data, [key], value);
                 }

@@ -37,6 +37,7 @@ import {
 } from './dialogs/AddCollectionDialog';
 import {
   useDatabaseIdForUrl,
+  useRevalidateCollections,
   useRootCollections,
   useSubCollections,
 } from './FirestoreEmulatedApiProvider';
@@ -72,6 +73,7 @@ const CollectionList: React.FC<React.PropsWithChildren<Props>> = ({
   const firestore = useFirestore();
   const redirectIfAutoSelectable = useAutoSelect(collections);
   const databaseId = useDatabaseIdForUrl();
+  const revalidateCollections = useRevalidateCollections();
 
   const [isAddCollectionDialogOpen, setAddCollectionDialogOpen] =
     useState(false);
@@ -82,6 +84,7 @@ const CollectionList: React.FC<React.PropsWithChildren<Props>> = ({
         ? collection(reference, value.collectionId)
         : collection(firestore, value.collectionId);
       await setDoc(doc(newCollection, value.document.id), value.document.data);
+      await revalidateCollections(reference);
 
       // Redirect to the new collection
       const encodedCollectionId = encodeURIComponent(value.collectionId);
