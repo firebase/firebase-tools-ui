@@ -39,3 +39,14 @@ describe('StoragePreview', () => {
     expect(queryByAltText('Preview')).toBeNull();
   });
 });
+
+describe('shouldShowPreview', () => {
+  it('returns true for supported image MIME types including image/webp', () => {
+    expect(usePreviewUrl.shouldShowPreview('image/png')).toBe(true);
+    expect(usePreviewUrl.shouldShowPreview('image/webp')).toBe(true);
+  });
+
+  it('returns false for unsupported MIME types', () => {
+    expect(usePreviewUrl.shouldShowPreview('application/pdf')).toBe(false);
+  });
+});

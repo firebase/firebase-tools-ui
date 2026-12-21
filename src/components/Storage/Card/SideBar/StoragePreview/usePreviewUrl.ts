@@ -23,9 +23,6 @@ import { StorageFile } from '../../../types';
 
 /**
  * List of allowed mime types for the preview section
- *
- * This list DOES NOT include image/webp as image/webp requires special handling
- * (it's not available in most browsers yet)
  */
 const MIME_TYPES_FOR_PREVIEW = [
   'image/bmp',
@@ -34,6 +31,7 @@ const MIME_TYPES_FOR_PREVIEW = [
   'image/jpg',
   'image/png',
   'image/svg+xml',
+  'image/webp',
 ];
 
 export function shouldShowPreview(contentType: string): boolean {
