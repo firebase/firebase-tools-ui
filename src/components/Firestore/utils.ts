@@ -34,6 +34,22 @@ import {
 /** Firestore supported numbers */
 export const NUMBER_REGEX = /^-?([\d]*\.?\d+|Infinity|NaN)$/;
 
+// history v4 runs decodeURI when creating locations, so %25 can become a
+// literal percent before we read a route parameter. Firestore IDs cannot
+// contain '/', and decodeURI leaves %2F intact, even across redirects.
+// Keep this escape local to UI routes. REST paths use normal URI encoding.
+export function encodeFirestoreId(id: string): string {
+  return encodeURIComponent(id).replace(/%25/g, '%2F');
+}
+
+export function decodeFirestoreId(segment: string): string {
+  return decodeURIComponent(segment.replace(/%2F/gi, '%25'));
+}
+
+export function encodeFirestorePath(path: string): string {
+  return path.split('/').map(encodeFirestoreId).join('/');
+}
+
 export function getParentPath(path: string[]) {
   return path.slice(0, path.length - 1);
 }

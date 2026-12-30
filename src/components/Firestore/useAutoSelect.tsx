@@ -17,6 +17,8 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Redirect, useLocation, useRouteMatch } from 'react-router-dom';
 
+import { encodeFirestoreId } from './utils';
+
 /**
  * Given a list of collections or documents, auto select the first item. Only
  * works on root (`/firestore/DB/data`) or top level collections (`/firestore/DB/data/users`)
@@ -39,7 +41,7 @@ export function useAutoSelect<T extends { id: string }>(list?: T[] | null) {
 
     setAutoSelect(
       shouldAutoSelect && firstChild ? (
-        <Redirect to={`${url}/${encodeURIComponent(firstChild.id)}`} />
+        <Redirect to={`${url}/${encodeFirestoreId(firstChild.id)}`} />
       ) : null
     );
   }, [pathname, url, list, setAutoSelect]);

@@ -64,6 +64,7 @@ import {
 import PanelHeader from './PanelHeader';
 import { useCollectionFilter } from './store';
 import { useAutoSelect } from './useAutoSelect';
+import { decodeFirestoreId, encodeFirestoreId } from './utils';
 
 const NO_DOCS: QueryDocumentSnapshot<DocumentData>[] = [];
 
@@ -108,7 +109,7 @@ export function withCollectionState(
 
     useEffect(() => {
       if (newDocumentId) {
-        history.push(`${url}/${encodeURIComponent(newDocumentId)}`);
+        history.push(`${url}/${encodeFirestoreId(newDocumentId)}`);
         setNewDocumentId('');
       }
     }, [history, url, newDocumentId, setNewDocumentId]);
@@ -277,7 +278,7 @@ export const CollectionPresentation: React.FC<
       <Route
         path={`${url}/:id`}
         render={({ match }: any) => {
-          const docId = decodeURIComponent(match.params.id);
+          const docId = decodeFirestoreId(match.params.id);
           const docRef = doc(collection, docId);
           return <Document reference={docRef} />;
         }}

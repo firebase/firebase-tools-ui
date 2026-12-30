@@ -130,6 +130,47 @@ describe('Firestore sub-tabs navigation', () => {
       expect(getAllByText(/cool-coll/)).not.toBeNull();
     });
 
+    it('preserves literal percent signs and encoded URLs in selected IDs', async () => {
+      const collectionId = 'saved%';
+      const documentId = 'https%3A%2F%2Fexample.com%2Fpage';
+      const { findByText, findByTestId, getByRole } = await renderWithFirestore(
+        async (firestore) => {
+          const ref = doc(firestore, collectionId, documentId);
+          await setDoc(ref, { title: 'Saved page' });
+          return <Firestore />;
+        },
+        { path: '/firestore/default/data' }
+      );
+
+      await findByTestId('collection-list');
+      await findByTestId('firestore-document-list-item');
+      expect(await findByText(/Saved page/)).not.toBeNull();
+      expect(getByRole('link', { name: collectionId })).not.toBeNull();
+      expect(getByRole('link', { name: documentId })).not.toBeNull();
+    });
+
+    it('opens a bookmark with percent-encoded collection and document IDs', async () => {
+      const originalUrl = window.location.href;
+      const originalState = window.history.state;
+      const path = '/firestore/default/data/50%25/a%253Ab';
+      window.history.replaceState(null, '', path);
+      try {
+        const { findByText } = await renderWithFirestore(
+          async (firestore) => {
+            await setDoc(doc(firestore, '50%', 'a%3Ab'), {
+              title: 'Encoded ID',
+            });
+            await setDoc(doc(firestore, '50%', 'a:b'), { title: 'Colon ID' });
+            return <Firestore />;
+          },
+          { path }
+        );
+        expect(await findByText(/Encoded ID/)).not.toBeNull();
+      } finally {
+        window.history.replaceState(originalState, '', originalUrl);
+      }
+    });
+
     it('shows a collection-shell if at the root', async () => {
       const { getByTestId, findByTestId } = await renderWithFirestore(
         async () => <Firestore />,

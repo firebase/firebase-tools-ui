@@ -441,9 +441,7 @@ describe('withCollectionState', () => {
     expect(getByText(/_redirected_to_foo_/)).not.toBeNull();
   });
 
-  // TODO: This test tracks the ideal behavior of the issue #442:
-  //          Error on the Firestore viewer when trying to decode URI containing the character '%'.
-  it.skip('redirects to a newly created document when a child is active and the document id has the special character %', async () => {
+  it('redirects to a newly created document when a child is active and the document id has the special character %', async () => {
     const { findByTestId, getByText } = await renderWithFirestore(
       async (firestore) => {
         const collectionRef = collection(firestore, 'my-stuff');
@@ -454,7 +452,7 @@ describe('withCollectionState', () => {
             <Route path="/firestore/default/data/my-stuff">
               <MyCollection collection={collectionRef} />
             </Route>
-            <Route path="/firestore/default/data/my-stuff/new-document-id-%40%23%24%25">
+            <Route path="/firestore/default/data/my-stuff/new-document-id-%40%23%24%2F">
               _redirected_to_foo_
             </Route>
           </>

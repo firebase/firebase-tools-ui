@@ -27,6 +27,8 @@ export interface Props {
   /** The base url to prepend when creating Router links */
   base: string;
   path: string;
+  /** Supply an encoder when path contains raw keys. */
+  encodeKey?: (key: string) => string;
   onEdit?: () => void;
   homeElement?: IconPropT;
 }
@@ -36,6 +38,7 @@ const EMPTY_KEYS: string[] = [];
 export const BreadCrumbs: React.FC<React.PropsWithChildren<Props>> = ({
   base,
   path,
+  encodeKey,
   onEdit,
   children,
   homeElement = <IconButton icon={'home'} />,
@@ -45,7 +48,7 @@ export const BreadCrumbs: React.FC<React.PropsWithChildren<Props>> = ({
 
   const hrefs = keys.reduce<string[]>((acc, key) => {
     const prevLink = acc.length ? acc[acc.length - 1] : base;
-    acc.push(`${prevLink}/${key}`);
+    acc.push(`${prevLink}/${encodeKey ? encodeKey(key) : key}`);
     return acc;
   }, []);
 
@@ -66,7 +69,7 @@ export const BreadCrumbs: React.FC<React.PropsWithChildren<Props>> = ({
             'BreadCrumbs-active': i === keys.length - 1,
           })}
         >
-          <Link to={hrefs[i]}>{decodeURIComponent(key)}</Link>
+          <Link to={hrefs[i]}>{encodeKey ? key : decodeURIComponent(key)}</Link>
         </li>
       ))}
 

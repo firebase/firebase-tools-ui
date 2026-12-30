@@ -49,6 +49,11 @@ import {
 import PanelHeader from './PanelHeader';
 import FirestoreRequests from './Requests';
 import { FirestoreStore } from './store';
+import {
+  decodeFirestoreId,
+  encodeFirestoreId,
+  encodeFirestorePath,
+} from './utils';
 
 export const FirestoreRoute: React.FC<
   React.PropsWithChildren<unknown>
@@ -78,6 +83,22 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
     const history = useHistory();
     const [isRefreshing, setIsRefreshing] = useState(false);
     const eject = useEjector();
+
+    // Old bookmarks can still contain %25. At this point history has
+    // decoded it, so use the original browser path while it is available.
+    const originalPath = window.location.pathname;
+    if (
+      originalPath.startsWith(`/firestore/${databaseId}/data/`) &&
+      originalPath.includes('%25') &&
+      decodeURI(originalPath) === location.pathname
+    ) {
+      return (
+        <Redirect
+          to={{ ...location, pathname: originalPath.replace(/%25/g, '%2F') }}
+        />
+      );
+    }
+
     const firestoreRoutes: ReadonlyArray<FirestoreTabRoute> = [
       {
         path: `/firestore/${databaseId}/data`,
@@ -133,7 +154,7 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
       if (path === undefined) {
         history.push(root);
       } else {
-        history.push(`${root}/${path}`);
+        history.push(`${root}/${encodeFirestorePath(path)}`);
       }
     }
 
@@ -232,7 +253,8 @@ const FirestoreDataCard: React.FC<
       <Card className="Firestore-panels-wrapper">
         <InteractiveBreadCrumbBar
           base={`/firestore/${databaseId}/data`}
-          path={path}
+          path={path.split('/').map(decodeFirestoreId).join('/')}
+          encodeKey={encodeFirestoreId}
           onNavigate={handleNavigate}
         />
         <div className="Firestore-panels">

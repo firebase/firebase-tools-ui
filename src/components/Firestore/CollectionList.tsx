@@ -41,6 +41,7 @@ import {
   useSubCollections,
 } from './FirestoreEmulatedApiProvider';
 import { useAutoSelect } from './useAutoSelect';
+import { encodeFirestoreId, encodeFirestorePath } from './utils';
 
 export interface Props {
   collections: CollectionReference[];
@@ -84,12 +85,9 @@ const CollectionList: React.FC<React.PropsWithChildren<Props>> = ({
       await setDoc(doc(newCollection, value.document.id), value.document.data);
 
       // Redirect to the new collection
-      const encodedCollectionId = encodeURIComponent(value.collectionId);
+      const encodedCollectionId = encodeFirestoreId(value.collectionId);
       if (reference) {
-        const encodedReferencePath = reference.path
-          .split('/')
-          .map((uri) => encodeURIComponent(uri))
-          .join('/');
+        const encodedReferencePath = encodeFirestorePath(reference.path);
         history.push(
           `/firestore/${databaseId}/data/${encodedReferencePath}/${encodedCollectionId}`
         );
@@ -153,7 +151,7 @@ export const CollectionListItem: React.FC<
       key={collectionId}
       className="Firestore-List-Item"
       tag={NavLink}
-      to={`${routeMatchUrl}/${encodeURIComponent(collectionId)}`}
+      to={`${routeMatchUrl}/${encodeFirestoreId(collectionId)}`}
       aria-label={`View contents of collection with id: "${collectionId}"`}
       activeClassName="mdc-list-item--activated"
       data-testid="firestore-collection-list-item"
