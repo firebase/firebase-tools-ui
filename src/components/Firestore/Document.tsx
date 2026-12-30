@@ -59,19 +59,12 @@ const Doc: React.FC<
       <Route
         path={`${url}/:id`}
         render={({ match }: any) => {
+          const id = decodeFirestoreId(match.params.id);
+          if (id === null) return null;
+          const ref = collectionById(id);
           return (
-            <Suspense
-              fallback={
-                <CollectionLoading
-                  collection={collectionById(
-                    decodeFirestoreId(match.params.id)
-                  )}
-                />
-              }
-            >
-              <Collection
-                collection={collectionById(decodeFirestoreId(match.params.id))}
-              />
+            <Suspense fallback={<CollectionLoading collection={ref} />}>
+              <Collection collection={ref} />
             </Suspense>
           );
         }}

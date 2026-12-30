@@ -16,9 +16,9 @@
 
 import { act, render, waitFor } from '@testing-library/react';
 import { collection, doc, setDoc } from 'firebase/firestore';
+import { createBrowserHistory } from 'history';
 import React from 'react';
-import { Route } from 'react-router-dom';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Router } from 'react-router-dom';
 
 import { delay, makeDeferred } from '../../test_utils';
 import { isTabActive } from '../../test_utils';
@@ -170,6 +170,32 @@ describe('Firestore sub-tabs navigation', () => {
         window.history.replaceState(originalState, '', originalUrl);
       }
     });
+
+    it.each(['Tea%23Mix%25/book', 'shelf/mix%2525%25'])(
+      'does not select a document when history leaves a partial escape in %s',
+      (path) => {
+        const originalUrl = window.location.href;
+        const originalState = window.history.state;
+        const history = createBrowserHistory();
+        const ejector = jest
+          .spyOn(emulatedApi, 'useEjector')
+          .mockReturnValue(jest.fn());
+        try {
+          history.replace(`/firestore/default/data/${path}`);
+          const { getByText, queryByTestId } = render(
+            <Router history={history}>
+              <Firestore />
+            </Router>
+          );
+
+          expect(getByText(/Invalid Firestore path/)).not.toBeNull();
+          expect(queryByTestId('collection-list')).toBeNull();
+        } finally {
+          ejector.mockRestore();
+          window.history.replaceState(originalState, '', originalUrl);
+        }
+      }
+    );
 
     it('shows a collection-shell if at the root', async () => {
       const { getByTestId, findByTestId } = await renderWithFirestore(

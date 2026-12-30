@@ -279,6 +279,7 @@ export const CollectionPresentation: React.FC<
         path={`${url}/:id`}
         render={({ match }: any) => {
           const docId = decodeFirestoreId(match.params.id);
+          if (docId === null) return null;
           const docRef = doc(collection, docId);
           return <Document reference={docRef} />;
         }}

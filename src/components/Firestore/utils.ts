@@ -42,8 +42,21 @@ export function encodeFirestoreId(id: string): string {
   return encodeURIComponent(id).replace(/%25/g, '%2F');
 }
 
-export function decodeFirestoreId(segment: string): string {
-  return decodeURIComponent(segment.replace(/%2F/gi, '%25'));
+// Falling back to a partially encoded string could select a different ID.
+export function tryDecodeUri(
+  value: string,
+  decode: (value: string) => string
+): string | null {
+  try {
+    return decode(value);
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+}
+
+export function decodeFirestoreId(segment: string): string | null {
+  return tryDecodeUri(segment.replace(/%2F/gi, '%25'), decodeURIComponent);
 }
 
 export function encodeFirestorePath(path: string): string {
