@@ -49,6 +49,12 @@ import {
 import PanelHeader from './PanelHeader';
 import FirestoreRequests from './Requests';
 import { FirestoreStore } from './store';
+import {
+  decodeFirestoreId,
+  encodeFirestoreId,
+  encodeFirestorePath,
+  tryDecodeUri,
+} from './utils';
 
 export const FirestoreRoute: React.FC<
   React.PropsWithChildren<unknown>
@@ -78,6 +84,22 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
     const history = useHistory();
     const [isRefreshing, setIsRefreshing] = useState(false);
     const eject = useEjector();
+
+    // Old bookmarks can still contain %25. At this point history has
+    // decoded it, so use the original browser path while it is available.
+    const originalPath = window.location.pathname;
+    if (
+      originalPath.startsWith(`/firestore/${databaseId}/data/`) &&
+      originalPath.includes('%25') &&
+      tryDecodeUri(originalPath, decodeURI) === location.pathname
+    ) {
+      return (
+        <Redirect
+          to={{ ...location, pathname: originalPath.replace(/%25/g, '%2F') }}
+        />
+      );
+    }
+
     const firestoreRoutes: ReadonlyArray<FirestoreTabRoute> = [
       {
         path: `/firestore/${databaseId}/data`,
@@ -97,8 +119,9 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
       /^\/firestore\/[a-zA-Z0-9-]{1,63}\/data/,
       ''
     );
-    const showCollectionShell = path.split('/').length < 2;
-    const showDocumentShell = path.split('/').length < 3;
+    const segments = path.split('/').map(decodeFirestoreId);
+    const showCollectionShell = segments.length < 2;
+    const showDocumentShell = segments.length < 3;
 
     const subTabs = firestoreRoutes.map(
       ({ path, label }: FirestoreTabRoute) => (
@@ -133,7 +156,7 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
       if (path === undefined) {
         history.push(root);
       } else {
-        history.push(`${root}/${path}`);
+        history.push(`${root}/${encodeFirestorePath(path)}`);
       }
     }
 
@@ -171,14 +194,20 @@ export const Firestore: React.FC<React.PropsWithChildren<unknown>> = React.memo(
 
           <Switch>
             <Route path="/firestore/:databaseId/data">
-              <FirestoreDataCard
-                path={path}
-                databaseId={databaseId}
-                handleClearData={handleClearData}
-                handleNavigate={handleNavigate}
-                showCollectionShell={showCollectionShell}
-                showDocumentShell={showDocumentShell}
-              />
+              {segments.includes(null) ? (
+                <Callout type="warning">
+                  Invalid Firestore path. Check the URL and try again.
+                </Callout>
+              ) : (
+                <FirestoreDataCard
+                  path={segments.join('/')}
+                  databaseId={databaseId}
+                  handleClearData={handleClearData}
+                  handleNavigate={handleNavigate}
+                  showCollectionShell={showCollectionShell}
+                  showDocumentShell={showDocumentShell}
+                />
+              )}
             </Route>
             <Route path="/firestore/:databaseId/requests">
               <FirestoreRequestsCard />
@@ -233,6 +262,7 @@ const FirestoreDataCard: React.FC<
         <InteractiveBreadCrumbBar
           base={`/firestore/${databaseId}/data`}
           path={path}
+          encodeKey={encodeFirestoreId}
           onNavigate={handleNavigate}
         />
         <div className="Firestore-panels">

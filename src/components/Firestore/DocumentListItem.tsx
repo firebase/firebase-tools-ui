@@ -27,7 +27,7 @@ import { NavLink } from 'react-router-dom';
 
 import styles from './DocumentListItem.module.scss';
 import { FirestoreAny } from './models';
-import { summarize } from './utils';
+import { encodeFirestoreId, summarize } from './utils';
 
 const DocumentListItem: React.FC<
   React.PropsWithChildren<{
@@ -43,8 +43,6 @@ const DocumentListItem: React.FC<
     [styles.missing]: missing,
   });
 
-  const encodedDocId = encodeURIComponent(docId);
-
   return (
     <Theme
       use={[missing ? 'textSecondaryOnBackground' : 'textPrimaryOnBackground']}
@@ -52,8 +50,8 @@ const DocumentListItem: React.FC<
       <ListItem
         className={listItemClass}
         tag={NavLink}
-        to={`${url}/${encodedDocId}`}
-        aria-label={`View contents of document with id: ${encodedDocId}`}
+        to={`${url}/${encodeFirestoreId(docId)}`}
+        aria-label={`View contents of document with id: ${docId}`}
         activeClassName="mdc-list-item--activated"
         data-testid="firestore-document-list-item"
       >

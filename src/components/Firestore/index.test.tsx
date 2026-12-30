@@ -16,9 +16,9 @@
 
 import { act, render, waitFor } from '@testing-library/react';
 import { collection, doc, setDoc } from 'firebase/firestore';
+import { createBrowserHistory } from 'history';
 import React from 'react';
-import { Route } from 'react-router-dom';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Router } from 'react-router-dom';
 
 import { delay, makeDeferred } from '../../test_utils';
 import { isTabActive } from '../../test_utils';
@@ -129,6 +129,73 @@ describe('Firestore sub-tabs navigation', () => {
       expect(getAllByTestId('collection-list').length).toEqual(1);
       expect(getAllByText(/cool-coll/)).not.toBeNull();
     });
+
+    it('preserves literal percent signs and encoded URLs in selected IDs', async () => {
+      const collectionId = 'saved%';
+      const documentId = 'https%3A%2F%2Fexample.com%2Fpage';
+      const { findByText, findByTestId, getByRole } = await renderWithFirestore(
+        async (firestore) => {
+          const ref = doc(firestore, collectionId, documentId);
+          await setDoc(ref, { title: 'Saved page' });
+          return <Firestore />;
+        },
+        { path: '/firestore/default/data' }
+      );
+
+      await findByTestId('collection-list');
+      await findByTestId('firestore-document-list-item');
+      expect(await findByText(/Saved page/)).not.toBeNull();
+      expect(getByRole('link', { name: collectionId })).not.toBeNull();
+      expect(getByRole('link', { name: documentId })).not.toBeNull();
+    });
+
+    it('opens a bookmark with percent-encoded collection and document IDs', async () => {
+      const originalUrl = window.location.href;
+      const originalState = window.history.state;
+      const path = '/firestore/default/data/50%25/a%253Ab';
+      window.history.replaceState(null, '', path);
+      try {
+        const { findByText } = await renderWithFirestore(
+          async (firestore) => {
+            await setDoc(doc(firestore, '50%', 'a%3Ab'), {
+              title: 'Encoded ID',
+            });
+            await setDoc(doc(firestore, '50%', 'a:b'), { title: 'Colon ID' });
+            return <Firestore />;
+          },
+          { path }
+        );
+        expect(await findByText(/Encoded ID/)).not.toBeNull();
+      } finally {
+        window.history.replaceState(originalState, '', originalUrl);
+      }
+    });
+
+    it.each(['Tea%23Mix%25/book', 'shelf/mix%2525%25'])(
+      'does not select a document when history leaves a partial escape in %s',
+      (path) => {
+        const originalUrl = window.location.href;
+        const originalState = window.history.state;
+        const history = createBrowserHistory();
+        const ejector = jest
+          .spyOn(emulatedApi, 'useEjector')
+          .mockReturnValue(jest.fn());
+        try {
+          history.replace(`/firestore/default/data/${path}`);
+          const { getByText, queryByTestId } = render(
+            <Router history={history}>
+              <Firestore />
+            </Router>
+          );
+
+          expect(getByText(/Invalid Firestore path/)).not.toBeNull();
+          expect(queryByTestId('collection-list')).toBeNull();
+        } finally {
+          ejector.mockRestore();
+          window.history.replaceState(originalState, '', originalUrl);
+        }
+      }
+    );
 
     it('shows a collection-shell if at the root', async () => {
       const { getByTestId, findByTestId } = await renderWithFirestore(

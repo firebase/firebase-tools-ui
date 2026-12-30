@@ -41,6 +41,7 @@ import { promptDeleteDocumentFields } from './dialogs/deleteDocumentFields';
 import DocumentPreview from './DocumentPreview';
 import { useRecursiveDelete } from './FirestoreEmulatedApiProvider';
 import PanelHeader from './PanelHeader';
+import { decodeFirestoreId } from './utils';
 
 const Doc: React.FC<
   React.PropsWithChildren<{
@@ -58,19 +59,12 @@ const Doc: React.FC<
       <Route
         path={`${url}/:id`}
         render={({ match }: any) => {
+          const id = decodeFirestoreId(match.params.id);
+          if (id === null) return null;
+          const ref = collectionById(id);
           return (
-            <Suspense
-              fallback={
-                <CollectionLoading
-                  collection={collectionById(
-                    decodeURIComponent(match.params.id)
-                  )}
-                />
-              }
-            >
-              <Collection
-                collection={collectionById(decodeURIComponent(match.params.id))}
-              />
+            <Suspense fallback={<CollectionLoading collection={ref} />}>
+              <Collection collection={ref} />
             </Suspense>
           );
         }}
